@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>💎 Ultra Premium Video Player</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body {
+      margin: 0;
+      padding: 40px 20px;
+      min-height: 100vh;
+      background: radial-gradient(circle at top left, #1f1c2c, #928dab);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #fff;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(25px);
+      border-radius: 20px;
+      padding: 30px;
+      box-shadow: 0 0 60px rgba(0, 255, 255, 0.2), 0 0 40px rgba(0, 204, 255, 0.4);
+      animation: glowPulse 3s infinite alternate;
+    }
+
+    @keyframes glowPulse {
+      from {
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.15);
+      }
+      to {
+        box-shadow: 0 0 60px rgba(0, 255, 255, 0.4);
+      }
+    }
+
+    h2 {
+      text-align: center;
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 24px;
+      text-shadow: 0 0 10px #00f2ff88;
+    }
+
+    input, button, select {
+      width: 100%;
+      padding: 14px;
+      margin-bottom: 12px;
+      font-size: 16px;
+      border-radius: 12px;
+      border: none;
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      outline: none;
+      transition: 0.3s ease;
+    }
+
+    input::placeholder {
+      color: #ccc;
+    }
+
+    button {
+      background: linear-gradient(to right, #00c6ff, #0072ff);
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+    }
+
+    video {
+      width: 100%;
+      max-height: 500px;
+      border-radius: 18px;
+      background: #000;
+      margin-top: 16px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+      justify-content: space-between;
+    }
+
+    .control-btn {
+      flex: 1;
+      padding: 14px;
+      text-align: center;
+      background: rgba(255,255,255,0.1);
+      border-radius: 12px;
+      text-decoration: none;
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .control-btn:hover {
+      background: rgba(255,255,255,0.2);
+      transform: scale(1.03);
+    }
+
+    .progress-wrapper {
+      position: relative;
+      height: 10px;
+      background: #222;
+      border-radius: 12px;
+      margin-top: 14px;
+      overflow: hidden;
+    }
+
+    .buffer-bar {
+      position: absolute;
+      height: 100%;
+      background: #555;
+      width: 0%;
+      z-index: 1;
+    }
+
+    .play-bar {
+      position: absolute;
+      height: 100%;
+      background: linear-gradient(to right, #00d2ff, #3a7bd5);
+      width: 0%;
+      z-index: 2;
+    }
+
+    .footer {
+      margin-top: 18px;
+      font-size: 13px;
+      text-align: center;
+      opacity: 0.8;
+    }
+
+    @media (max-width: 600px) {
+      .controls {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>🎥 Ultimate Premium Video Player</h2>
+    <input id="videoURL" type="text" placeholder="Paste video link (MP4, M3U8, etc)">
+    <input id="subtitleURL" type="text" placeholder="Optional subtitle URL (.vtt)">
+    <button onclick="playVideo()">▶️ Play Now</button>
+
+    <video id="videoPlayer" controls autoplay playsinline></video>
+
+    <div class="progress-wrapper">
+      <div class="buffer-bar" id="bufferBar"></div>
+      <div class="play-bar" id="playBar"></div>
+    </div>
+
+    <div class="controls">
+      <select id="qualitySelect" onchange="setQuality(this.value)" class="control-btn">
+        <option value="">🎚 Quality</option>
+      </select>
+      <div class="control-btn" onclick="enterPIP()">📺 PIP</div>
+      <a id="downloadBtn" class="control-btn" href="#" download>⬇️ Download</a>
+      <a id="streamLink" class="control-btn" href="#" target="_blank">🔗 Open Link</a>
+    </div>
+
+    <div class="footer">⌨️ Keyboard: Space = Play/Pause | ←/→ = Seek | ↑/↓ = Volume</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script>
+    let hls;
+    const video = document.getElementById("videoPlayer");
+    const qualitySelect = document.getElementById("qualitySelect");
+    const bufferBar = document.getElementById("bufferBar");
+    const playBar = document.getElementById("playBar");
+
+    function playVideo() {
+      const url = document.getElementById("videoURL").value.trim();
+      const subtitle = document.getElementById("subtitleURL").value.trim();
+
+      const downloadBtn = document.getElementById("downloadBtn");
+      const streamLink = document.getElementById("streamLink");
+
+      if (!url) return alert("Please paste a video URL.");
+
+      downloadBtn.href = url;
+      streamLink.href = url;
+
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+
+      qualitySelect.innerHTML = '<option value="">🎚 Quality</option>';
+
+      if (url.endsWith(".m3u8") && Hls.isSupported()) {
+        hls = new Hls();
+        hls.loadSource(url);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          hls.levels.forEach((lvl, i) => {
+            const label = lvl.height + "p";
+            qualitySelect.innerHTML += `<option value="${i}">${label}</option>`;
+          });
+        });
+      } else {
+        video.src = url;
+      }
+
+      if (subtitle) {
+        const oldTrack = video.querySelector("track");
+        if (oldTrack) oldTrack.remove();
+        const track = document.createElement("track");
+        track.kind = "subtitles";
+        track.label = "Subtitle";
+        track.srclang = "en";
+        track.src = subtitle;
+        track.default = true;
+        video.appendChild(track);
+      }
+
+      video.play();
+    }
+
+    function setQuality(index) {
+      if (hls && index !== "") {
+        hls.currentLevel = parseInt(index);
+      }
+    }
+
+    function enterPIP() {
+      if (video !== document.pictureInPictureElement) {
+        video.requestPictureInPicture().catch(console.error);
+      } else {
+        document.exitPictureInPicture().catch(console.error);
+      }
+    }
+
+    video.addEventListener("timeupdate", updateProgress);
+    video.addEventListener("progress", updateProgress);
+
+    function updateProgress() {
+      const duration = video.duration;
+      if (!duration) return;
+
+      const played = (video.currentTime / duration) * 100;
+      playBar.style.width = played + "%";
+
+      if (video.buffered.length > 0) {
+        const end = video.buffered.end(video.buffered.length - 1);
+        const bufferedPercent = (end / duration) * 100;
+        bufferBar.style.width = bufferedPercent + "%";
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      switch (e.key) {
+        case " ":
+          e.preventDefault();
+          video.paused ? video.play() : video.pause();
+          break;
+        case "ArrowRight":
+          video.currentTime += 5;
+          break;
+        case "ArrowLeft":
+          video.currentTime -= 5;
+          break;
+        case "ArrowUp":
+          video.volume = Math.min(1, video.volume + 0.1);
+          break;
+        case "ArrowDown":
+          video.volume = Math.max(0, video.volume - 0.1);
+          break;
+      }
+    });
+  </script>
+</body>
+</html>
